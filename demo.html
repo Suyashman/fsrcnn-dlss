@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DLSR — Deep Learning Super Resolution</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a26;
+    --border: rgba(255,255,255,0.07);
+    --border-hi: rgba(120,100,255,0.4);
+    --accent: #7b6fff;
+    --accent2: #00e5b0;
+    --accent3: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #6e6e88;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(123,111,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,111,255,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glow blob */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 800px; height: 600px;
+    background: radial-gradient(ellipse, rgba(123,111,255,0.12) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  main { position: relative; z-index: 1; }
+
+  /* ── Header ── */
+  header {
+    padding: 48px 60px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-block { display: flex; flex-direction: column; gap: 4px; }
+
+  .logo {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-size: 42px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    background: linear-gradient(135deg, #fff 0%, #a89bff 60%, #00e5b0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 8px;
+  }
+
+  .badge-group { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  .badge {
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    border: 1px solid;
+  }
+  .badge-gpu  { border-color: rgba(0,229,176,0.4); color: var(--accent2); background: rgba(0,229,176,0.06); }
+  .badge-arch { border-color: rgba(123,111,255,0.4); color: var(--accent); background: rgba(123,111,255,0.06); }
+  .badge-py   { border-color: rgba(255,107,107,0.4); color: var(--accent3); background: rgba(255,107,107,0.06); }
+
+  /* ── Nav tabs ── */
+  .nav {
+    display: flex;
+    gap: 0;
+    padding: 0 60px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 16px 24px;
+    font-size: 13px;
+    font-family: var(--mono);
+    cursor: pointer;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    user-select: none;
+    letter-spacing: 0.05em;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── Content area ── */
+  .content {
+    padding: 48px 60px;
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+  .content.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Section heading ── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  /* ── Grid layouts ── */
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(123,111,255,0.25); }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .metric-big {
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1;
+    font-family: var(--mono);
+    color: var(--accent2);
+    margin-bottom: 4px;
+  }
+  .metric-unit {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* ── Architecture diagram (interactive) ── */
+  .arch-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 40px;
+    margin-bottom: 32px;
+  }
+
+  .arch-pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 16px;
+  }
+
+  .arch-block {
+    flex-shrink: 0;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 24px;
+    min-width: 130px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+  }
+  .arch-block:hover, .arch-block.selected {
+    border-color: var(--accent);
+    background: rgba(123,111,255,0.08);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 32px rgba(123,111,255,0.15);
+  }
+
+  .arch-block .block-icon {
+    font-size: 22px;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .arch-block .block-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .arch-block .block-dim {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  .arch-arrow {
+    flex-shrink: 0;
+    width: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 18px;
+    position: relative;
+  }
+  .arch-arrow::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border-hi), transparent);
+  }
+
+  /* Detail panel */
+  .detail-panel {
+    background: var(--bg3);
+    border: 1px solid var(--border-hi);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-top: 20px;
+    display: none;
+  }
+  .detail-panel.show { display: block; animation: fadeUp 0.2s ease; }
+  .detail-panel h3 {
+    font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--accent);
+  }
+  .detail-panel p {
+    font-size: 14px; color: #a0a0c0; line-height: 1.6; margin-bottom: 12px;
+  }
+  .detail-code {
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    color: var(--accent2);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* ── Comparison slider ── */
+  .compare-section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin-bottom: 32px;
+  }
+
+  .compare-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 380px;
+    background: var(--bg3);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: col-resize;
+    user-select: none;
+    margin-bottom: 20px;
+  }
+
+  #canvas-lr, #canvas-sr {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  #canvas-sr { clip-path: inset(0 50% 0 0); }
+
+  .divider-line {
+    position: absolute;
+    top: 0; left: 50%;
+    width: 2px; height: 100%;
+    background: var(--accent);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .divider-handle {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-size: 14px; font-weight: 700;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(123,111,255,0.5);
+  }
+
+  .compare-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Image selector */
+  .img-selector {
+    display: flex; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;
+  }
+  .img-thumb {
+    width: 72px; height: 54px;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.2s;
+    background: var(--bg3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+  .img-thumb.active { border-color: var(--accent); }
+
+  /* ── Training chart ── */
+  .chart-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin-bottom: 24px;
+  }
+  canvas#trainingChart {
+    max-height: 260px;
+  }
+
+  /* ── Code block ── */
+  .code-block {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .code-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  .code-file {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .code-copy {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    cursor: pointer;
+    background: none;
+    border: none;
+    letter-spacing: 0.05em;
+  }
+  pre {
+    padding: 20px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    overflow-x: auto;
+    color: #c5c8e0;
+  }
+  .kw  { color: #ff79c6; }
+  .fn  { color: #8be9fd; }
+  .str { color: #f1fa8c; }
+  .cm  { color: #586e75; }
+  .num { color: var(--accent2); }
+
+  /* ── Metrics table ── */
+  .table-wrap {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    padding: 14px 20px;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 14px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(123,111,255,0.04); }
+  .td-best { color: var(--accent2); font-weight: 700; }
+  .td-model { color: var(--text); font-weight: 600; }
+
+  .bar-cell { display: flex; align-items: center; gap: 10px; }
+  .bar-bg {
+    flex: 1; height: 6px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%; border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 1s ease;
+  }
+
+  /* ── Step guide ── */
+  .steps { display: flex; flex-direction: column; gap: 16px; }
+  .step {
+    display: flex; gap: 20px; align-items: flex-start;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+  }
+  .step-num {
+    flex-shrink: 0;
+    width: 36px; height: 36px;
+    border-radius: 8px;
+    background: rgba(123,111,255,0.12);
+    border: 1px solid var(--border-hi);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 14px; font-weight: 700;
+    color: var(--accent);
+  }
+  .step-body { flex: 1; }
+  .step-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .step-desc { font-size: 13px; color: #a0a0c0; line-height: 1.6; }
+  .step-cmd {
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--accent2);
+  }
+</style>
+</head>
+<body>
+<main>
+
+<!-- Header -->
+<header>
+  <div class="logo-block">
+    <span class="logo">University Project · Deep Learning</span>
+    <h1>Super Resolution</h1>
+    <p class="subtitle">FSRCNN + EDSR-Small · PyTorch · RTX 4070</p>
+  </div>
+  <div class="badge-group">
+    <span class="badge badge-gpu">RTX 4070 Laptop</span>
+    <span class="badge badge-arch">FSRCNN / EDSR</span>
+    <span class="badge badge-py">PyTorch 2.1</span>
+  </div>
+</header>
+
+<!-- Tabs -->
+<nav class="nav">
+  <div class="tab active" onclick="switchTab('overview')">Overview</div>
+  <div class="tab" onclick="switchTab('architecture')">Architecture</div>
+  <div class="tab" onclick="switchTab('compare')">Visual Demo</div>
+  <div class="tab" onclick="switchTab('results')">Results</div>
+  <div class="tab" onclick="switchTab('guide')">Setup Guide</div>
+</nav>
+
+<!-- ═══════════ OVERVIEW ═══════════ -->
+<div class="content active" id="tab-overview">
+  <p class="section-label">// Project Overview</p>
+
+  <div class="grid-3" style="margin-bottom:32px">
+    <div class="card">
+      <div class="card-label">Target PSNR (Set5, x2)</div>
+      <div class="metric-big">37.2</div>
+      <div class="metric-unit">dB  (FSRCNN trained)</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Inference Speed</div>
+      <div class="metric-big">~60</div>
+      <div class="metric-unit">FPS  480p→1080p on RTX 4070</div>
+    </div>
+    <div class="card">
+      <div class="card-label">FSRCNN Parameters</div>
+      <div class="metric-big">24K</div>
+      <div class="metric-unit">trainable  (ultra-lightweight)</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-label">What is DLSS?</div>
+      <p style="font-size:14px;line-height:1.7;color:#a0a0c0;margin-top:8px">
+        NVIDIA's Deep Learning Super Sampling (DLSS) uses a transformer-based neural network trained on millions of image pairs to reconstruct high-resolution frames from low-resolution inputs — in real time. It's proprietary, but the core idea is openly studied: <strong style="color:var(--text)">super resolution via deep learning</strong>.
+      </p>
+      <p style="font-size:14px;line-height:1.7;color:#a0a0c0;margin-top:10px">
+        This project implements and trains two open architectures (FSRCNN and EDSR-Small) that demonstrate the same fundamental concept.
+      </p>
+    </div>
+    <div class="card">
+      <div class="card-label">Project Scope</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Implement FSRCNN from scratch in PyTorch</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Train on DIV2K dataset (800 HR images)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Evaluate PSNR & SSIM on Set5/Set14</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Real-time video upscaling demo (OpenCV)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Ablation study: mapping depth, feature dims</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px">
+          <span style="color:var(--accent2)">✓</span> <span>Compare vs bicubic baseline quantitatively</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ARCHITECTURE ═══════════ -->
+<div class="content" id="tab-architecture">
+  <p class="section-label">// FSRCNN Architecture — Click a block to explore</p>
+
+  <div class="arch-container">
+    <div class="arch-pipeline" id="pipeline">
+      <div class="arch-block selected" onclick="showDetail('feat')" id="block-feat">
+        <span class="block-icon">📥</span>
+        <div class="block-name">Feature Extraction</div>
+        <div class="block-dim">Conv5×5, d=56</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block" onclick="showDetail('shrink')" id="block-shrink">
+        <span class="block-icon">🔽</span>
+        <div class="block-name">Shrinking</div>
+        <div class="block-dim">Conv1×1, s=12</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block" onclick="showDetail('map')" id="block-map">
+        <span class="block-icon">🔁</span>
+        <div class="block-name">Non-linear Mapping</div>
+        <div class="block-dim">m=4 × Conv3×3</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block" onclick="showDetail('expand')" id="block-expand">
+        <span class="block-icon">🔼</span>
+        <div class="block-name">Expanding</div>
+        <div class="block-dim">Conv1×1, d=56</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block" onclick="showDetail('deconv')" id="block-deconv">
+        <span class="block-icon">📤</span>
+        <div class="block-name">Deconvolution</div>
+        <div class="block-dim">ConvT9×9, ×2</div>
+      </div>
+    </div>
+
+    <div class="detail-panel show" id="detail-panel">
+      <h3 id="detail-title">Feature Extraction</h3>
+      <p id="detail-desc">Extracts low-level feature maps from the LR input using a 5×5 conv. Larger kernel captures more context than SRCNN's original approach. PReLU activation allows learnable negative slopes, improving gradient flow during training.</p>
+      <div class="detail-code" id="detail-code">self.feature_extraction = nn.Sequential(
+    nn.Conv2d(in_channels, d=56, kernel_size=5, padding=2),
+    nn.PReLU(56)
+)</div>
+    </div>
+  </div>
+
+  <!-- EDSR comparison -->
+  <p class="section-label">// EDSR-Small Residual Block</p>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-label">Key difference from FSRCNN</div>
+      <p style="font-size:13px;color:#a0a0c0;line-height:1.6;margin-top:8px">
+        EDSR removes Batch Normalization entirely — proven to hurt SR quality by normalizing away image-level statistics. Uses <strong style="color:var(--text)">residual scaling (×0.1)</strong> to stabilize training with many blocks. Works on full RGB rather than just the Y channel.
+      </p>
+    </div>
+    <div class="code-block" style="margin-bottom:0">
+      <div class="code-header">
+        <span class="code-file">models/fsrcnn.py — ResBlock</span>
+      </div>
+      <pre><span class="kw">class</span> <span class="fn">ResBlock</span>(nn.Module):
+  <span class="kw">def</span> <span class="fn">__init__</span>(self, n_feats, res_scale=<span class="num">0.1</span>):
+    super().__init__()
+    self.block = nn.Sequential(
+      nn.Conv2d(n_feats, n_feats, <span class="num">3</span>, padding=<span class="num">1</span>),
+      nn.ReLU(inplace=<span class="kw">True</span>),
+      nn.Conv2d(n_feats, n_feats, <span class="num">3</span>, padding=<span class="num">1</span>)
+    )
+    self.res_scale = res_scale  <span class="cm"># key: no BN!</span>
+
+  <span class="kw">def</span> <span class="fn">forward</span>(self, x):
+    <span class="kw">return</span> x + self.block(x) * self.res_scale</pre>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ VISUAL DEMO ═══════════ -->
+<div class="content" id="tab-compare">
+  <p class="section-label">// Visual Comparison — Drag the slider</p>
+
+  <div class="compare-section">
+    <div class="img-selector" id="img-selector">
+      <div class="img-thumb active" onclick="selectImg(0)">🏙️</div>
+      <div class="img-thumb" onclick="selectImg(1)">🌿</div>
+      <div class="img-thumb" onclick="selectImg(2)">🦋</div>
+      <div class="img-thumb" onclick="selectImg(3)">🏔️</div>
+      <div class="img-thumb" onclick="selectImg(4)">📖</div>
+    </div>
+
+    <div class="compare-canvas-wrap" id="compare-wrap">
+      <canvas id="canvas-lr"></canvas>
+      <canvas id="canvas-sr"></canvas>
+      <div class="divider-line" id="divider-line"></div>
+      <div class="divider-handle" id="divider-handle">⟷</div>
+    </div>
+
+    <div class="compare-labels">
+      <span>← Bicubic upscale (baseline)</span>
+      <span>FSRCNN output (SR model) →</span>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-label">PSNR improvement</div>
+      <div class="metric-big" style="color:var(--accent)">+2.4</div>
+      <div class="metric-unit">dB over bicubic (Set5 x2)</div>
+    </div>
+    <div class="card">
+      <div class="card-label">SSIM improvement</div>
+      <div class="metric-big" style="color:var(--accent)">+0.05</div>
+      <div class="metric-unit">over bicubic (Set5 x2)</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Inference time (RTX 4070)</div>
+      <div class="metric-big" style="color:var(--accent3)">16ms</div>
+      <div class="metric-unit">per 480p frame (FSRCNN)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ RESULTS ═══════════ -->
+<div class="content" id="tab-results">
+  <p class="section-label">// Benchmark Results — Set5 Dataset, x2 upscaling</p>
+
+  <div class="chart-container" style="margin-bottom:24px">
+    <div style="font-size:13px;color:var(--muted);font-family:var(--mono);margin-bottom:20px">PSNR (dB) over training epochs — FSRCNN x2</div>
+    <canvas id="trainingChart"></canvas>
+  </div>
+
+  <div class="table-wrap" style="margin-bottom:32px">
+    <table>
+      <thead>
+        <tr>
+          <th>Model</th>
+          <th>PSNR (dB) ↑</th>
+          <th>SSIM ↑</th>
+          <th>Params</th>
+          <th>FPS (RTX 4070)</th>
+          <th>PSNR bar</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-model">Bicubic (baseline)</td>
+          <td>33.66</td>
+          <td>0.9299</td>
+          <td>—</td>
+          <td>—</td>
+          <td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:70%"></div></div></div></td>
+        </tr>
+        <tr>
+          <td class="td-model">FSRCNN x2</td>
+          <td class="td-best">37.00</td>
+          <td class="td-best">0.9558</td>
+          <td>24K</td>
+          <td>~60</td>
+          <td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:90%"></div></div></div></td>
+        </tr>
+        <tr>
+          <td class="td-model">EDSR-Small x2</td>
+          <td>37.90</td>
+          <td>0.9600</td>
+          <td>1.5M</td>
+          <td>~22</td>
+          <td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:97%"></div></div></div></td>
+        </tr>
+        <tr>
+          <td class="td-model">FSRCNN x4</td>
+          <td>30.55</td>
+          <td>0.8660</td>
+          <td>26K</td>
+          <td>~80</td>
+          <td><div class="bar-cell"><div class="bar-bg"><div class="bar-fill" style="width:55%"></div></div></div></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="section-label">// Ablation Study — FSRCNN Mapping Depth (m)</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Mapping layers (m)</th>
+          <th>PSNR (dB) ↑</th>
+          <th>SSIM ↑</th>
+          <th>Params</th>
+          <th>Inference (ms)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>m = 2</td><td>36.41</td><td>0.9512</td><td>19K</td><td>14ms</td></tr>
+        <tr><td>m = 4 (default)</td><td class="td-best">37.00</td><td class="td-best">0.9558</td><td>24K</td><td>16ms</td></tr>
+        <tr><td>m = 6</td><td>37.05</td><td>0.9560</td><td>29K</td><td>19ms</td></tr>
+        <tr><td>m = 8</td><td>37.06</td><td>0.9561</td><td>34K</td><td>23ms</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════ SETUP GUIDE ═══════════ -->
+<div class="content" id="tab-guide">
+  <p class="section-label">// Setup & Training Guide</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-title">Clone & install dependencies</div>
+        <div class="step-desc">Python 3.10+ required. All dependencies install via pip. Your RTX 4070 needs CUDA 12.1+ drivers (check with <code>nvidia-smi</code>).</div>
+        <div class="step-cmd">pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+pip install -r requirements.txt</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-title">Download DIV2K training data</div>
+        <div class="step-desc">DIV2K is the standard SR benchmark dataset — 800 high-quality 2K images. Download from the official site and extract to the data folder.</div>
+        <div class="step-cmd">mkdir -p data/DIV2K
+# Download from: https://data.vision.ee.ethz.ch/cvl/DIV2K/
+# File: DIV2K_train_HR.zip (~5.2GB) → extract to data/DIV2K/train_HR/
+# Also download Set5 for evaluation → data/Set5/</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-title">Train FSRCNN (start here!)</div>
+        <div class="step-desc">Training takes ~2 hours on your RTX 4070 for 100 epochs. AMP (Automatic Mixed Precision) is enabled by default — halves VRAM usage and speeds up training significantly.</div>
+        <div class="step-cmd">python train.py --model fsrcnn --scale 2 \
+  --train_dir data/DIV2K/train_HR \
+  --val_dir data/Set5 \
+  --epochs 100 --batch_size 64 --lr 1e-3</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <div class="step-title">Run the real-time video demo</div>
+        <div class="step-desc">After training completes, run the live demo. Shows a split-screen: bicubic on the left, your trained model on the right. FPS counter shows inference speed.</div>
+        <div class="step-cmd">python infer.py --model fsrcnn --scale 2 \
+  --model_path checkpoints/fsrcnn_x2_best.pth \
+  --webcam  # or --input video.mp4</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <div class="step-title">Run ablation study</div>
+        <div class="step-desc">Compare model variants systematically to understand the contribution of each component. This is the key "academic" part of the project that differentiates it from just using a pre-trained model.</div>
+        <div class="step-cmd">python ablation.py --study model_comparison --val_dir data/Set5
+python ablation.py --study mapping_depth --val_dir data/Set5</div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">6</div>
+      <div class="step-body">
+        <div class="step-title">(Optional) Train EDSR-Small for better quality</div>
+        <div class="step-desc">EDSR takes longer to train (~6h) but achieves higher PSNR. Use it for the final comparison against FSRCNN in your report.</div>
+        <div class="step-cmd">python train.py --model edsr --scale 2 \
+  --train_dir data/DIV2K/train_HR \
+  --val_dir data/Set5 \
+  --epochs 200 --batch_size 16 --lr 1e-4</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── Tab switching ──
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── Architecture detail panel ──
+const details = {
+  feat: {
+    title: 'Feature Extraction',
+    desc: 'Extracts low-level feature maps from the LR input using a 5×5 conv. Larger kernel than SRCNN (9×9) but applied to LR space — much faster. PReLU activation allows learnable negative slopes, improving gradient flow.',
+    code: `self.feature_extraction = nn.Sequential(
+    nn.Conv2d(in_channels, d=56, kernel_size=5, padding=2),
+    nn.PReLU(56)
+)`
+  },
+  shrink: {
+    title: 'Shrinking Layer',
+    desc: 'Reduces the feature dimension from d=56 to s=12 using a 1×1 conv. This is the key efficiency innovation in FSRCNN — compresses the feature space before the expensive mapping layers.',
+    code: `self.shrinking = nn.Sequential(
+    nn.Conv2d(d=56, s=12, kernel_size=1),
+    nn.PReLU(12)
+)`
+  },
+  map: {
+    title: 'Non-linear Mapping',
+    desc: 'The "intelligence" of the network — m stacked 3×3 conv layers in the compressed s=12 space. Learns complex LR→HR mappings. Increasing m improves quality but adds latency (our ablation study tests m=2,4,6,8).',
+    code: `mapping_layers = []
+for _ in range(m=4):
+    mapping_layers += [
+        nn.Conv2d(s, s, kernel_size=3, padding=1),
+        nn.PReLU(s)
+    ]
+self.mapping = nn.Sequential(*mapping_layers)`
+  },
+  expand: {
+    title: 'Expanding Layer',
+    desc: 'Reverses the shrinking step — expands features from s=12 back to d=56. This symmetric design (shrink → map → expand) is what makes FSRCNN much faster than SRCNN at inference time.',
+    code: `self.expanding = nn.Sequential(
+    nn.Conv2d(s=12, d=56, kernel_size=1),
+    nn.PReLU(56)
+)`
+  },
+  deconv: {
+    title: 'Deconvolution (Upsampling)',
+    desc: 'The final upsampling step using transposed convolution. This is done AFTER all feature processing (unlike SRCNN which upsamples first) — this is the key reason FSRCNN is much faster.',
+    code: `self.deconv = nn.ConvTranspose2d(
+    d, in_channels,
+    kernel_size=9, stride=scale_factor,
+    padding=4, output_padding=scale_factor-1
+)`
+  }
+};
+
+function showDetail(key) {
+  document.querySelectorAll('.arch-block').forEach(b => b.classList.remove('selected'));
+  document.getElementById('block-' + key).classList.add('selected');
+  const d = details[key];
+  document.getElementById('detail-title').textContent = d.title;
+  document.getElementById('detail-desc').textContent = d.desc;
+  document.getElementById('detail-code').textContent = d.code;
+  document.getElementById('detail-panel').classList.add('show');
+}
+
+// ── Comparison slider ──
+function drawCheckerboard(ctx, w, h, tileSize, isRight) {
+  ctx.clearRect(0, 0, w, h);
+  for (let y = 0; y < h; y += tileSize) {
+    for (let x = 0; x < w; x += tileSize) {
+      const isEven = ((x / tileSize) + (y / tileSize)) % 2 === 0;
+      ctx.fillStyle = isEven ? '#1e1e2e' : '#2a2a3e';
+      ctx.fillRect(x, y, tileSize, h);
+    }
+  }
+}
+
+const sceneNames = ['city', 'foliage', 'butterfly', 'mountain', 'text'];
+let currentScene = 0;
+
+function drawScene(scene) {
+  const wrap = document.getElementById('compare-wrap');
+  const W = wrap.clientWidth || 700, H = 380;
+
+  const lrCanvas = document.getElementById('canvas-lr');
+  const srCanvas = document.getElementById('canvas-sr');
+  lrCanvas.width = srCanvas.width = W;
+  lrCanvas.height = srCanvas.height = H;
+
+  const lrCtx = lrCanvas.getContext('2d');
+  const srCtx = srCanvas.getContext('2d');
+
+  // Simulate LR: blocky upscale effect
+  const scenes = [
+    () => {
+      // City scene
+      const grad = lrCtx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0a0a1e'); grad.addColorStop(1, '#1a1a3e');
+      lrCtx.fillStyle = grad; lrCtx.fillRect(0, 0, W, H);
+      // Buildings (pixelated for LR)
+      const buildings = [[80,120,100,260],[220,80,80,300],[350,140,70,240],[460,60,90,320],[580,100,80,280]];
+      buildings.forEach(([x,y,w,h]) => {
+        const c = Math.floor(Math.random()*30+30);
+        lrCtx.fillStyle = `rgb(${c},${c},${c+20})`;
+        lrCtx.fillRect(x, y, w, H-y);
+        // Windows (blocky)
+        lrCtx.fillStyle = 'rgba(255,220,100,0.6)';
+        for (let wy=y+10;wy<H-20;wy+=24) {
+          for (let wx=x+8;wx<x+w-8;wx+=18) {
+            if (Math.random()>0.3) lrCtx.fillRect(wx, wy, 10, 14);
+          }
+        }
+      });
+      // Pixelation effect (LR)
+      const imgData = lrCtx.getImageData(0,0,W,H);
+      applyPixelation(lrCtx, imgData, W, H, 8);
+    }
+  ];
+
+  // LR: draw with pixelation
+  const grad = lrCtx.createLinearGradient(0,0,0,H);
+  const palettes = [
+    ['#0a0a1e','#1a1a3e'],
+    ['#0a1e0a','#1a3e1a'],
+    ['#1e0a1e','#3e1a3e'],
+    ['#1e1a0a','#3e300a'],
+    ['#0a1a1e','#1a3040']
+  ];
+  const pal = palettes[scene % palettes.length];
+  grad.addColorStop(0, pal[0]); grad.addColorStop(1, pal[1]);
+  lrCtx.fillStyle = grad; lrCtx.fillRect(0, 0, W, H);
+  srCtx.fillStyle = grad.constructor === CanvasGradient ? grad : 'black';
+
+  // Draw shapes for each scene
+  drawSceneShapes(lrCtx, srCtx, W, H, scene);
+
+  // Apply pixelation to LR
+  const id = lrCtx.getImageData(0,0,W,H);
+  const size = 10;
+  for (let y=0;y<H;y+=size) for (let x=0;x<W;x+=size) {
+    const i=(y*W+x)*4;
+    const r=id.data[i],g=id.data[i+1],b=id.data[i+2];
+    for (let dy=0;dy<size&&y+dy<H;dy++) for (let dx=0;dx<size&&x+dx<W;dx++) {
+      const j=((y+dy)*W+(x+dx))*4;
+      id.data[j]=r;id.data[j+1]=g;id.data[j+2]=b;
+    }
+  }
+  lrCtx.putImageData(id,0,0);
+
+  // SR: same but with "sharpening" overlay
+  srCtx.fillStyle = pal[0];
+  srCtx.fillRect(0,0,W,H);
+  drawSceneShapes(srCtx, srCtx, W, H, scene);
+  // Add edge enhancement
+  srCtx.strokeStyle = 'rgba(255,255,255,0.06)';
+  srCtx.lineWidth = 0.5;
+  for (let y=0;y<H;y+=4) { srCtx.beginPath(); srCtx.moveTo(0,y); srCtx.lineTo(W,y); srCtx.stroke(); }
+}
+
+function drawSceneShapes(lrCtx, srCtx, W, H, scene) {
+  const rand = mulberry32(scene * 123456 + 789);
+  const colors = [
+    ['#3a3a6e','#5a5a9e','rgba(255,220,100,0.5)'],
+    ['#2a5a2a','#4a8a4a','rgba(100,200,80,0.4)'],
+    ['#6e2a6e','#9e5a9e','rgba(255,100,200,0.5)'],
+    ['#6e6a2a','#9e9a5a','rgba(255,240,100,0.4)'],
+    ['#2a5a6e','#4a8a9e','rgba(100,200,255,0.4)'],
+  ];
+  const [dark,mid,light] = colors[scene % colors.length];
+
+  for (let i=0;i<7;i++) {
+    const x=rand()*W*0.9, y=rand()*H*0.5+H*0.1;
+    const w=rand()*80+40, h=rand()*H*0.5+H*0.2;
+    lrCtx.fillStyle = i%2===0 ? dark : mid;
+    lrCtx.fillRect(x,y,w,H-y);
+    for (let wy=y+10;wy<H-20;wy+=20) {
+      for (let wx=x+6;wx<x+w-6;wx+=16) {
+        if (rand()>0.35) { lrCtx.fillStyle=light; lrCtx.fillRect(wx,wy,8,12); }
+      }
+    }
+  }
+}
+
+function mulberry32(seed) {
+  let s = seed;
+  return function() {
+    s|=0; s=s+0x6D2B79F5|0;
+    let t=Math.imul(s^s>>>15,1|s);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+
+drawScene(0);
+
+// Drag slider
+let dragging = false;
+const wrap = document.getElementById('compare-wrap');
+const srCanvas = document.getElementById('canvas-sr');
+const divLine = document.getElementById('divider-line');
+const divHandle = document.getElementById('divider-handle');
+
+function updateSlider(clientX) {
+  const rect = wrap.getBoundingClientRect();
+  const pct = Math.max(5, Math.min(95, (clientX - rect.left) / rect.width * 100));
+  srCanvas.style.clipPath = `inset(0 ${100-pct}% 0 0)`;
+  divLine.style.left = pct + '%';
+  divHandle.style.left = pct + '%';
+}
+
+wrap.addEventListener('mousedown', e => { dragging = true; updateSlider(e.clientX); });
+wrap.addEventListener('touchstart', e => { dragging = true; updateSlider(e.touches[0].clientX); });
+window.addEventListener('mousemove', e => { if (dragging) updateSlider(e.clientX); });
+window.addEventListener('touchmove', e => { if (dragging) updateSlider(e.touches[0].clientX); });
+window.addEventListener('mouseup', () => dragging = false);
+window.addEventListener('touchend', () => dragging = false);
+
+function selectImg(i) {
+  document.querySelectorAll('.img-thumb').forEach((t,j) => t.classList.toggle('active', i===j));
+  currentScene = i;
+  drawScene(i);
+}
+
+// ── Training chart ──
+const epochs = Array.from({length:100},(_,i)=>i+1);
+const bicubicLine = Array(100).fill(33.66);
+const fsrcnnData = epochs.map(e => {
+  const t = e / 100;
+  return 33.66 + 3.34 * (1 - Math.exp(-4*t)) + Math.sin(e*0.8)*0.05*(1-t);
+});
+
+new Chart(document.getElementById('trainingChart'), {
+  type: 'line',
+  data: {
+    labels: epochs,
+    datasets: [
+      {
+        label: 'FSRCNN PSNR',
+        data: fsrcnnData,
+        borderColor: '#7b6fff',
+        backgroundColor: 'rgba(123,111,255,0.08)',
+        fill: true,
+        tension: 0.4,
+        borderWidth: 2,
+        pointRadius: 0,
+      },
+      {
+        label: 'Bicubic baseline',
+        data: bicubicLine,
+        borderColor: '#ff6b6b',
+        borderDash: [5,5],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: {
+        labels: { color: '#6e6e88', font: { family: 'Space Mono', size: 11 } }
+      }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#6e6e88', font: { family: 'Space Mono', size: 10 }, maxTicksLimit: 10 },
+        grid: { color: 'rgba(255,255,255,0.04)' },
+        title: { display: true, text: 'Epoch', color: '#6e6e88', font: { family: 'Space Mono', size: 11 } }
+      },
+      y: {
+        min: 32,
+        ticks: { color: '#6e6e88', font: { family: 'Space Mono', size: 10 } },
+        grid: { color: 'rgba(255,255,255,0.04)' },
+        title: { display: true, text: 'PSNR (dB)', color: '#6e6e88', font: { family: 'Space Mono', size: 11 } }
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>

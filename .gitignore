@@ -1,0 +1,43 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# IDE files
+.vscode/
+.idea/
+
+# Large training artifacts
+checkpoints/
+*.pth
+*.pt
+
+# Generated results and reports
+results/
+sr_results_*/
+_chartjs_cache.js
+
+# Raw datasets and local data downloads
+data/DIV2K/
+data/Set5/
+data/BSD500/
+data/*/train_HR/
+data/*/LR/
+
+# OS files
+.DS_Store
+Thumbs.db
